@@ -1,72 +1,35 @@
 # Personal Media Downloader
 
-A browser extension for downloading media from OnlyFans, Fansly, and JustForFans.
-Reverse-engineered and replicated from StreamFork v3.9.0.
+Chrome MV3 extension for downloading OnlyFans videos (DRM + plain) to local disk, with the
+decryption done by a local Rust helper (`pdhelper`). No external decrypt server; session
+cookies stay in the browser.
 
-## Architecture
+## Components
 
-Based on REA reverse engineering analysis of StreamFork:
+- `src/swap-drm.js` (MAIN world): signs OnlyFans API requests with the live dynamic rules,
+  resolves a clicked post (`files.drm` → signed DASH URL, or `files.full.url` for plain video),
+  and performs the Widevine license POST in-page.
+- `src/content.js` (ISOLATED world): injects per-post download buttons, publishes the signing
+  config into the DOM, and shows progress/errors in a toast.
+- `src/background.js`: bridges content ↔ helper (`127.0.0.1:8798`), saves helper output with
+  `chrome.downloads`, and deletes the helper staging file once Chrome finishes.
+- `pdhelper` (local Rust helper, `~/ofd/wvkey`): `/challenge` (PSSH from MPD),
+  `/drm-download` (key unwrap + SegmentBase download + ffmpeg mux), `/plain-download`,
+  `/progress`, `/cleanup`, `/file/<name>`, `/ping`.
 
-- **Manifest v3** Chrome extension
-- **Vite + React + MUI** build system
-- **Background service worker** manages download queue
-- **Content scripts** inject into target pages, detect media
-- **Auth injector** hooks XMLHttpRequest/fetch/WebSocket to capture platform sessions
-- **Streamsaver.js** for efficient streaming downloads
-- **Web Crypto API** for AES-DRM decryption (Privacy.com.br videos)
-
-## Building
+## Build
 
 ```bash
 npm install
 npm run build
 ```
 
-## Installing (Chrome)
+Load the project directory as an unpacked extension in `chrome://extensions/`.
 
-1. Open `chrome://extensions/`
-2. Enable "Developer mode"
-3. Click "Load unpacked"
-4. Select the `/Users/hermes/Projects/personal-downloader` directory
+Start the helper on demand:
 
-## Features
+```bash
+cd ~/ofd && (./wvkey/target/release/pdhelper >> ~/ofd/pdhelper.log 2>&1 &)
+```
 
-- Download photos and videos from OnlyFans, Fansly, JustForFans
-- Platform-specific media detection
-- DRM-protected video decryption (Privacy.com.br)
-- Auth token capture via browser API hooks
-- Batch download all media on a page
-- Settings for download preferences
-
-## Usage
-
-1. Navigate to a page with media (OnlyFans, Fansly, JustForFans)
-2. Extension automatically injects auth capture and detects media
-3. Click the extension icon to see detected media items
-4. Download individual items or all at once
-
-## How It Works
-
-### Auth Flow
-The extension injects a script that hooks XMLHttpRequest, fetch, and WebSocket calls to capture platform auth tokens. Auth state syncs periodically (every 5 seconds).
-
-### Download Flow
-1. User clicks download in the popup or injected button
-2. Content script sends request to background service worker
-3. Service worker fetches media with proper auth headers
-4. For DRM content: decrypts using AES-CBC via Web Crypto API
-5. Triggers download via chrome.downloads API
-
-### DRM Decryption
-For Privacy.com.br videos, the extension:
-1. Fetches encrypted video and audio streams
-2. Retrieves AES decryption key
-3. Decrypts using AES-CBC
-4. Muxes video and audio tracks
-5. Downloads the decrypted file
-
-## External Services Used
-
-- Streamsaver.js (download stream API)
-- Web Crypto API (AES decryption)
-- Chrome Extension APIs (downloads, storage, messaging)
+Full working flow, verified evidence, and lessons learned: `docs/WORKING-FLOW.md`.
