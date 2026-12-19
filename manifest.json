@@ -1,0 +1,68 @@
+{
+  "manifest_version": 3,
+  "name": "Personal Media Downloader",
+  "description": "Download media from OnlyFans, Fansly, and JustForFans",
+  "version": "1.0.0",
+  "permissions": [
+    "storage",
+    "downloads",
+    "declarativeNetRequest",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "*://*.onlyfans.com/*",
+    "*://*.fansly.com/*",
+    "*://*.justforfans.app/*",
+    "*://*.privacy.com.br/*",
+    "*://raw.githubusercontent.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "dist/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://*.onlyfans.com/*",
+        "*://*.fansly.com/*",
+        "*://*.justforfans.app/*",
+        "http://localhost/*"
+      ],
+      "js": ["dist/content.js"],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "*://*.onlyfans.com/*",
+        "*://*.fansly.com/*",
+        "*://*.justforfans.app/*",
+        "http://localhost/*"
+      ],
+      "js": ["dist/swap-drm.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["dist/injector.js", "dist/swap-drm.js"],
+      "matches": ["*://*/*"]
+    }
+  ],
+  "action": {
+    "default_popup": "dist/popup.html"
+  },
+  "options_ui": {
+    "page": "dist/options.html",
+    "open_in_tab": true
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
